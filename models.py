@@ -1,9 +1,7 @@
-from dataclasses import dataclass
 from typing import Optional
 from openenv.core.env_server import Action, Observation, State
 
 
-@dataclass
 class TriageAction(Action):
     """What the agent decides for each ticket."""
     priority: str        # "low" | "medium" | "high" | "critical"
@@ -11,7 +9,6 @@ class TriageAction(Action):
     response_draft: str  # Opening reply message to the customer
 
 
-@dataclass
 class TicketObservation(Observation):
     """What the agent sees — the ticket + feedback after each step."""
     done: bool
