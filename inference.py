@@ -40,21 +40,23 @@ llm_client = OpenAI(
 )
 
 # ── Environment HTTP helpers ────────────────────────────────────────────────────
+# Create a session to maintain state between reset and step
+env_session = requests.Session()
 
 def env_reset(task_id: str) -> dict:
-    resp = requests.post(f"{ENV_URL}/reset", json={"task_id": task_id}, timeout=30)
+    resp = env_session.post(f"{ENV_URL}/reset", json={"task_id": task_id}, timeout=30)
     resp.raise_for_status()
     return resp.json()
 
 
 def env_step(action: dict) -> dict:
-    resp = requests.post(f"{ENV_URL}/step", json=action, timeout=30)
+    resp = env_session.post(f"{ENV_URL}/step", json=action, timeout=30)
     resp.raise_for_status()
     return resp.json()
 
 
 def env_state() -> dict:
-    resp = requests.get(f"{ENV_URL}/state", timeout=30)
+    resp = env_session.get(f"{ENV_URL}/state", timeout=30)
     resp.raise_for_status()
     return resp.json()
 
