@@ -1,0 +1,90 @@
+name: customer-support-triage
+version: "1.0.0"
+description: >
+  A customer support ticket triage environment where an AI agent must
+  classify ticket priority, route to the correct team, and draft an
+  appropriate opening response. Tasks range from simple billing routing
+  to identifying disguised security incidents.
+
+author: team
+tags:
+  - openenv
+  - customer-support
+  - triage
+  - real-world
+  - nlp
+
+tasks:
+  - id: task_easy
+    name: "Basic Billing Ticket Routing"
+    description: >
+      Route straightforward billing complaints to the billing team
+      with the correct priority level. Tickets contain a single clear signal.
+    difficulty: easy
+
+  - id: task_medium
+    name: "Enterprise Escalation Handling"
+    description: >
+      Handle angry enterprise customers with escalating complaints.
+      Agent must combine signals: customer tier, sentiment, previous tickets,
+      and business impact to determine correct priority and routing.
+    difficulty: medium
+
+  - id: task_hard
+    name: "Disguised Security Incident Detection"
+    description: >
+      Identify security incidents hidden in ordinary-looking support complaints.
+      Agent must route to security team (not technical), set critical priority
+      regardless of customer tier, and draft a response that does not publicly
+      reveal the security nature of the issue.
+    difficulty: hard
+
+action_space:
+  type: object
+  properties:
+    priority:
+      type: string
+      enum: [low, medium, high, critical]
+      description: "Urgency level of the ticket"
+    team:
+      type: string
+      enum: [billing, technical, security, general]
+      description: "Team to route the ticket to"
+    response_draft:
+      type: string
+      description: "Opening reply message to send to the customer"
+
+observation_space:
+  type: object
+  properties:
+    ticket_id:
+      type: string
+    subject:
+      type: string
+    body:
+      type: string
+    customer_tier:
+      type: string
+      enum: [free, pro, enterprise]
+    previous_tickets:
+      type: integer
+      description: "Number of prior contacts from this customer"
+    task_id:
+      type: string
+    done:
+      type: boolean
+    reward:
+      type: number
+      minimum: 0.0
+      maximum: 1.0
+    feedback:
+      type: string
+      description: "Grader feedback explaining the score (empty before step)"
+
+reward:
+  type: float
+  range: [0.0, 1.0]
+  description: >
+    Composite score: priority correctness (0.40) + team routing (0.40)
+    + response quality (0.20). Partial credit given for close priority choices.
+    Forbidden phrases in responses incur a penalty.
