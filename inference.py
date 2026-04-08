@@ -13,8 +13,9 @@ Required environment variables:
 
 import os
 import json
-import requests
 from openai import OpenAI
+from client import TriageEnvClient
+from models import TriageAction
 
 # ── Configuration ──────────────────────────────────────────────────────────────
 # Defaults are set as per hackathon requirements
@@ -38,27 +39,6 @@ llm_client = OpenAI(
     base_url=API_BASE_URL,
     api_key=HF_TOKEN,
 )
-
-# ── Environment HTTP helpers ────────────────────────────────────────────────────
-# Create a session to maintain state between reset and step
-env_session = requests.Session()
-
-def env_reset(task_id: str) -> dict:
-    resp = env_session.post(f"{ENV_URL}/reset", json={"task_id": task_id}, timeout=30)
-    resp.raise_for_status()
-    return resp.json()
-
-
-def env_step(action: dict) -> dict:
-    resp = env_session.post(f"{ENV_URL}/step", json=action, timeout=30)
-    resp.raise_for_status()
-    return resp.json()
-
-
-def env_state() -> dict:
-    resp = env_session.get(f"{ENV_URL}/state", timeout=30)
-    resp.raise_for_status()
-    return resp.json()
 
 
 # ── Agent prompt builder ────────────────────────────────────────────────────────
@@ -151,29 +131,46 @@ def run_task(task_id: str) -> dict:
 
     episode_scores = []
 
+    # Create environment client (WebSocket-based, maintains session)
+    env_client = TriageEnvClient(base_url=ENV_URL)
+
     for episode_num in range(1, EPISODES_PER_TASK + 1):
 
-        # 1. Reset environment
-        obs = env_reset(task_id)
+        # 1. Reset environment using client
+        obs = env_client.reset(task_id=task_id)
 
         # [START] format: task=<task_id> env=customer-support-triage model=<model_name>
         print(f"[START] task={task_id} env=customer-support-triage model={MODEL_NAME} episode={episode_num}", flush=True)
 
         try:
-            # 2. Get agent decision
-            action = get_agent_action(obs)
+            # 2. Get agent decision - convert observation to dict
+            obs_dict = {
+                "ticket_id": obs.ticket_id,
+                "subject": obs.subject,
+                "body": obs.body,
+                "customer_tier": obs.customer_tier,
+                "previous_tickets": obs.previous_tickets,
+                "task_id": obs.task_id,
+            }
+            action_dict = get_agent_action(obs_dict)
 
-            # 3. Step environment
-            result = env_step(action)
-            reward = result.get("reward", 0.0)
-            feedback = result.get("feedback", "")
-            done = result.get("done", True)
+            # 3. Create Action object and step
+            action = TriageAction(
+                priority=action_dict["priority"],
+                team=action_dict["team"],
+                response_draft=action_dict["response_draft"]
+            )
+            
+            result = env_client.step(action)
+            reward = result.reward
+            feedback = result.observation.feedback
+            done = result.done
 
             # Format action for logging (truncate response if too long)
             action_str = (
-                f"priority={action['priority']} "
-                f"team={action['team']} "
-                f"response={action['response_draft'][:50]}..."
+                f"priority={action.priority} "
+                f"team={action.team} "
+                f"response={action.response_draft[:50]}..."
             )
 
             # [STEP] format: step=<n> action=<action> reward=<0.00> done=<true|false> error=<msg|null>
@@ -187,7 +184,7 @@ def run_task(task_id: str) -> dict:
         except Exception as e:
             error_msg = str(e).replace('\n', ' ')[:100]
             print(
-                f"[STEP] step=1 action='error' reward=0.00 done=true error={error_msg}",
+                f"[STEP] step=1 action='error' reward=0.00 done=true error='{error_msg}'",
                 flush=True
             )
             episode_scores.append(0.0)
