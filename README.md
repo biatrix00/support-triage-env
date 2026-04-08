@@ -1,3 +1,12 @@
+---
+title: Customer Support Triage
+emoji: 🎫
+colorFrom: blue
+colorTo: purple
+sdk: docker
+pinned: false
+---
+
 # Customer Support Ticket Triage Environment
 
 An OpenEnv-compatible RL environment where an AI agent learns to triage customer support tickets — classifying priority, routing to the correct team, and drafting appropriate opening responses.
