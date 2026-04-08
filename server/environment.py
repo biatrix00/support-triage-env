@@ -9,16 +9,9 @@ import random
 import uuid
 
 from openenv.core.env_server import Environment
-
-# These imports resolve relative to the server/ directory
-try:
-    from models import TriageAction, TicketObservation, TriageState
-    from server.tasks import TASKS
-    from server.graders import grade
-except ImportError:
-    from ..models import TriageAction, TicketObservation, TriageState
-    from tasks import TASKS
-    from graders import grade
+from models import TriageAction, TicketObservation, TriageState
+from server.tasks import TASKS
+from server.graders import grade
 
 
 class TriageEnvironment(Environment):

@@ -9,6 +9,6 @@ create_fastapi_app() auto-generates all endpoints:
 """
 
 from openenv.core.env_server import create_fastapi_app
-from environment import TriageEnvironment
+from server.environment import TriageEnvironment
 
 app = create_fastapi_app(TriageEnvironment)
