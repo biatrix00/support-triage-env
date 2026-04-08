@@ -2,7 +2,7 @@
 FastAPI server with explicit OpenEnv-compatible endpoints.
 """
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Body
 from pydantic import BaseModel
 import uvicorn
 
@@ -24,7 +24,7 @@ def health() -> dict:
 
 
 @app.post("/reset", response_model=TicketObservation)
-def reset(req: ResetRequest) -> TicketObservation:
+def reset(req: ResetRequest = Body(default=ResetRequest())) -> TicketObservation:
   return env.reset(task_id=req.task_id)
 
 
