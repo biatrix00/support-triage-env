@@ -12,9 +12,4 @@ from openenv.core.env_server import create_fastapi_app
 from server.environment import TriageEnvironment
 from models import TriageAction, TicketObservation
 
-app = create_fastapi_app(
-    TriageEnvironment, 
-    TriageAction, 
-    TicketObservation,
-    stateful=True  # Maintain environment state between requests
-)
+app = create_fastapi_app(TriageEnvironment, TriageAction, TicketObservation)
