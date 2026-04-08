@@ -1,43 +1,50 @@
 """
-HTTP client for the Triage environment.
+WebSocket client for the Triage environment.
 This is what external code (like inference.py) uses to talk to the server.
+Maintains a persistent WebSocket connection for efficient multi-step interactions.
 """
 
-from openenv.core.http_env_client import HTTPEnvClient
-from openenv.core.types import StepResult
+from typing import Dict
+from openenv.core import EnvClient
+from openenv.core.client_types import StepResult
+from openenv.core.env_server.types import State
 from models import TriageAction, TicketObservation, TriageState
 
 
-class TriageEnvClient(HTTPEnvClient[TriageAction, TicketObservation]):
+class TriageEnvClient(EnvClient[TriageAction, TicketObservation, State]):
 
-    def _step_payload(self, action: TriageAction) -> dict:
+    def _step_payload(self, action: TriageAction) -> Dict:
+        """Convert TriageAction to JSON payload for step message."""
         return {
             "priority": action.priority,
             "team": action.team,
             "response_draft": action.response_draft,
         }
 
-    def _parse_result(self, payload: dict) -> StepResult:
+    def _parse_result(self, payload: Dict) -> StepResult[TicketObservation]:
+        """Parse server response into StepResult[TicketObservation]."""
+        obs_data = payload.get("observation", payload)
+        observation = TicketObservation(
+            done=obs_data.get("done", False),
+            reward=obs_data.get("reward"),
+            ticket_id=obs_data.get("ticket_id", ""),
+            subject=obs_data.get("subject", ""),
+            body=obs_data.get("body", ""),
+            customer_tier=obs_data.get("customer_tier", "free"),
+            previous_tickets=obs_data.get("previous_tickets", 0),
+            task_id=obs_data.get("task_id", ""),
+            feedback=obs_data.get("feedback", ""),
+        )
+        
         return StepResult(
-            observation=TicketObservation(
-                done=payload["done"],
-                reward=payload.get("reward"),
-                ticket_id=payload["ticket_id"],
-                subject=payload["subject"],
-                body=payload["body"],
-                customer_tier=payload["customer_tier"],
-                previous_tickets=payload["previous_tickets"],
-                task_id=payload["task_id"],
-                feedback=payload.get("feedback", ""),
-            ),
-            reward=payload.get("reward", 0.0),
-            done=payload["done"],
+            observation=observation,
+            reward=payload.get("reward"),
+            done=payload.get("done", False),
         )
 
-    def _parse_state(self, payload: dict) -> TriageState:
-        return TriageState(
+    def _parse_state(self, payload: Dict) -> State:
+        """Parse server response into State object."""
+        return State(
             episode_id=payload.get("episode_id"),
             step_count=payload.get("step_count", 0),
-            task_id=payload.get("task_id", ""),
-            current_ticket_id=payload.get("current_ticket_id", ""),
         )
