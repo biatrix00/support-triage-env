@@ -27,7 +27,12 @@ class TriageEnvironment(Environment):
     """
 
     def __init__(self):
-        self._state = TriageState()
+        self._state = TriageState(
+            episode_id=None,
+            step_count=0,
+            task_id="",
+            current_ticket_id=""
+        )
         self._current_ticket = None
         self._current_ground_truth = None
         self._task_id = "task_easy"
