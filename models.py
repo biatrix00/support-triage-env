@@ -1,4 +1,4 @@
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Optional
 from openenv.core.env_server import Action, Observation, State
 
@@ -25,10 +25,9 @@ class TicketObservation(Observation):
     feedback: str            # Human-readable feedback after step (empty before step)
 
 
-@dataclass
 class TriageState(State):
     """Internal state of the environment."""
-    episode_id: Optional[str] = field(default=None)
-    step_count: int = field(default=0)
-    task_id: str = field(default="")
-    current_ticket_id: str = field(default="")
+    episode_id: Optional[str] = None
+    step_count: int = 0
+    task_id: str = ""
+    current_ticket_id: str = ""
