@@ -8,13 +8,12 @@ This is what the FastAPI server wraps and exposes as HTTP endpoints.
 import random
 import uuid
 
-from openenv.core.env_server import Environment
 from models import TriageAction, TicketObservation, TriageState
 from server.tasks import TASKS
 from server.graders import grade
 
 
-class TriageEnvironment(Environment):
+class TriageEnvironment:
     """
     Customer Support Ticket Triage Environment.
 

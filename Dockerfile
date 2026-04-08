@@ -3,8 +3,9 @@ FROM python:3.11-slim
 WORKDIR /app
 
 # Install dependencies first (layer caching)
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+ENV PIP_DISABLE_PIP_VERSION_CHECK=1
+COPY requirements-server.txt .
+RUN pip install --no-cache-dir -r requirements-server.txt
 
 # Copy all source files
 COPY . .
