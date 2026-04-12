@@ -64,9 +64,9 @@ def check_inference_logs():
 
         strict_markers = [
             "reward={reward:.3f}",
-            "fallback_reward = 0.001",
+            "fallback_reward = 0.01",
             "score={avg_score:.3f}",
-            "min(0.999, max(0.001, avg_score))",
+            "min(0.99, max(0.01, avg_score))",
         ]
         for marker in strict_markers:
             if marker not in content:

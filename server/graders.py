@@ -14,6 +14,10 @@ Score breakdown:
 from typing import Dict, Any
 
 
+STRICT_MIN_SCORE = 0.01
+STRICT_MAX_SCORE = 0.99
+
+
 PRIORITY_ORDER = ["low", "medium", "high", "critical"]
 
 
@@ -117,9 +121,9 @@ def grade(action_dict: Dict[str, Any], ground_truth: Dict[str, Any]) -> Dict[str
         ground_truth.get("forbidden_phrases", [])
     )
 
-    total = round(p_score + t_score + r_score, 4)
-    # Validator requires strict bounds: 0 < score < 1
-    total = max(0.001, min(0.999, total))
+    raw_total = max(0.0, min(1.0, round(p_score + t_score + r_score, 4)))
+    # Normalize from [0, 1] to a safe interior band to avoid boundary failures.
+    total = round(STRICT_MIN_SCORE + raw_total * (STRICT_MAX_SCORE - STRICT_MIN_SCORE), 4)
 
     # Build human-readable feedback
     feedback_parts = []

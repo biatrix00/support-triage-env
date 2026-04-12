@@ -34,7 +34,7 @@ Every company with a support team faces the same problem: tickets come in faster
 | `previous_tickets` | int | Prior contacts from this customer |
 | `task_id` | string | Which task this ticket belongs to |
 | `done` | bool | Episode complete flag |
-| `reward` | float | Score 0.001–0.999 (null before step) |
+| `reward` | float | Score 0.01–0.99 (null before step) |
 | `feedback` | string | Grader explanation (empty before step) |
 
 ## Tasks
@@ -57,7 +57,7 @@ priority_score  (0.00 – 0.40):  correct priority = 0.40, partial credit for cl
 team_score      (0.00 – 0.40):  correct team = 0.40, adjacent team = 0.10, wrong = 0
 response_score  (0.00 – 0.20):  keyword hits + no forbidden phrases
                                  forbidden phrase penalty: -0.20
-final_score     strict (0, 1):  clamped to 0.001 – 0.999
+final_score     strict (0, 1):  normalized to 0.01 – 0.99
 ```
 
 ## Setup & Usage

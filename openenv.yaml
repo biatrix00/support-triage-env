@@ -75,15 +75,15 @@ observation_space:
       type: boolean
     reward:
       type: number
-      minimum: 0.001
-      maximum: 0.999
+      minimum: 0.01
+      maximum: 0.99
     feedback:
       type: string
       description: "Grader feedback explaining the score (empty before step)"
 
 reward:
   type: float
-  range: [0.001, 0.999]
+  range: [0.01, 0.99]
   description: >
     Composite score: priority correctness (0.40) + team routing (0.40)
     + response quality (0.20). Partial credit given for close priority choices.
