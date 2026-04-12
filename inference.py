@@ -230,6 +230,8 @@ def run_task(task_id: str) -> dict:
             episode_scores.append(0.0)
 
     avg_score = round(sum(episode_scores) / len(episode_scores), 3)
+    # Competition validator requires each task score to be strictly between 0 and 1.
+    avg_score = min(0.999, max(0.001, avg_score))
     rewards_str = ",".join(f"{s:.2f}" for s in episode_scores)
 
     # [END] format: success=<true|false> steps=<n> score=<score> rewards=<r1,r2,...>
