@@ -118,7 +118,8 @@ def grade(action_dict: Dict[str, Any], ground_truth: Dict[str, Any]) -> Dict[str
     )
 
     total = round(p_score + t_score + r_score, 4)
-    total = max(0.0, min(1.0, total))
+    # Validator requires strict bounds: 0 < score < 1
+    total = max(0.001, min(0.999, total))
 
     # Build human-readable feedback
     feedback_parts = []
