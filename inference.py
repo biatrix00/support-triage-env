@@ -13,7 +13,8 @@ Required environment variables:
 
 import os
 import json
-from openai import OpenAI
+import urllib.error
+import urllib.request
 from client import TriageEnvClient
 from models import TriageAction
 
@@ -35,10 +36,43 @@ TASKS        = ["task_easy", "task_medium", "task_hard"]
 EPISODES_PER_TASK = 3   # Run 3 episodes per task and average the score
 
 # ── LLM Client ─────────────────────────────────────────────────────────────────
-llm_client = OpenAI(
-    base_url=API_BASE_URL,
-    api_key=HF_TOKEN,
-)
+
+def call_chat_completion(messages: list[dict], max_tokens: int = 300, temperature: float = 0.1) -> str:
+    """Call an OpenAI-compatible chat completions endpoint without external SDK deps."""
+    endpoint = f"{API_BASE_URL.rstrip('/')}/chat/completions"
+    payload = json.dumps(
+        {
+            "model": MODEL_NAME,
+            "max_tokens": max_tokens,
+            "temperature": temperature,
+            "messages": messages,
+        }
+    ).encode("utf-8")
+
+    request = urllib.request.Request(
+        endpoint,
+        data=payload,
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {HF_TOKEN}",
+        },
+        method="POST",
+    )
+
+    try:
+        with urllib.request.urlopen(request, timeout=60) as response:
+            raw_body = response.read().decode("utf-8")
+    except urllib.error.HTTPError as exc:
+        error_body = exc.read().decode("utf-8", errors="replace")
+        raise RuntimeError(f"LLM API returned HTTP {exc.code}: {error_body[:300]}") from exc
+    except urllib.error.URLError as exc:
+        raise RuntimeError(f"LLM API request failed: {exc.reason}") from exc
+
+    try:
+        response_data = json.loads(raw_body)
+        return response_data["choices"][0]["message"]["content"]
+    except (json.JSONDecodeError, KeyError, IndexError, TypeError) as exc:
+        raise RuntimeError(f"Invalid LLM API response format: {raw_body[:300]}") from exc
 
 
 # ── Agent prompt builder ────────────────────────────────────────────────────────
@@ -82,26 +116,21 @@ def get_agent_action(observation: dict) -> dict:
     """Call the LLM and parse its triage decision."""
     prompt = build_prompt(observation)
 
-    response = llm_client.chat.completions.create(
-        model=MODEL_NAME,
-        max_tokens=300,
-        temperature=0.1,
+    raw = call_chat_completion(
         messages=[
             {
                 "role": "system",
                 "content": (
                     "You are an expert customer support triage agent. "
                     "Always respond with valid JSON only."
-                )
+                ),
             },
             {
                 "role": "user",
-                "content": prompt
-            }
+                "content": prompt,
+            },
         ]
-    )
-
-    raw = response.choices[0].message.content.strip()
+    ).strip()
 
     # Strip markdown code fences if present
     if raw.startswith("```"):
