@@ -75,16 +75,17 @@ observation_space:
       type: boolean
     reward:
       type: number
-      minimum: 0.0
-      maximum: 1.0
+      minimum: 0.001
+      maximum: 0.999
     feedback:
       type: string
       description: "Grader feedback explaining the score (empty before step)"
 
 reward:
   type: float
-  range: [0.0, 1.0]
+  range: [0.001, 0.999]
   description: >
     Composite score: priority correctness (0.40) + team routing (0.40)
     + response quality (0.20). Partial credit given for close priority choices.
-    Forbidden phrases in responses incur a penalty.
+    Forbidden phrases in responses incur a penalty. Final task score is
+    clamped to remain strictly between 0 and 1.

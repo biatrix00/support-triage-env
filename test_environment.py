@@ -85,11 +85,11 @@ def test_graders():
         
         result = grade(action, ground_truth)
         
-        if not (0.0 <= result["total"] <= 1.0):
+        if not (0.0 < result["total"] < 1.0):
             print(f"  ❌ Grader score out of range: {result['total']}")
             return False
         
-        print(f"  ✅ Grader returns score in [0.0, 1.0]: {result['total']:.3f}")
+        print(f"  ✅ Grader returns score in strict (0, 1): {result['total']:.3f}")
         print(f"     Priority: {result['priority_score']:.2f}, Team: {result['team_score']:.2f}, Response: {result['response_score']:.2f}")
         
         # Test case 2: Wrong answer
@@ -137,7 +137,7 @@ def test_environment_logic():
             print(f"  ❌ step() returned None reward")
             return False
         
-        if not (0.0 <= result.reward <= 1.0):
+        if not (0.0 < result.reward < 1.0):
             print(f"  ❌ Reward out of range: {result.reward}")
             return False
         

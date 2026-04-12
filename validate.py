@@ -61,6 +61,18 @@ def check_inference_logs():
             else:
                 print(f"  ❌ {log_type} logs: MISSING")
                 return False
+
+        strict_markers = [
+            "reward={reward:.3f}",
+            "fallback_reward = 0.001",
+            "score={avg_score:.3f}",
+            "min(0.999, max(0.001, avg_score))",
+        ]
+        for marker in strict_markers:
+            if marker not in content:
+                print(f"  ❌ Strict score marker missing in inference.py: {marker}")
+                return False
+        print("  ✅ Strict score markers: present")
         
         # Check no hardcoded secrets
         if "hf_" in content.lower() and 'os.environ.get("HF_TOKEN")' not in content:
@@ -102,7 +114,7 @@ def check_task_tickets():
         return False
 
 def check_graders():
-    """Check that graders return 0.0-1.0 range."""
+    """Check that graders return strict (0, 1) scores."""
     print("\n🎯 Checking grader logic...")
     try:
         import importlib.util
@@ -126,11 +138,11 @@ def check_graders():
         
         result = graders.grade(test_action, test_ground_truth)
         
-        if "total" in result and 0.0 <= result["total"] <= 1.0:
-            print(f"  ✅ Grader returns valid score: {result['total']}")
+        if "total" in result and 0.0 < result["total"] < 1.0:
+            print(f"  ✅ Grader returns strict-range score: {result['total']}")
             return True
         else:
-            print(f"  ❌ Grader score out of range: {result.get('total')}")
+            print(f"  ❌ Grader score not in strict (0,1): {result.get('total')}")
             return False
             
     except Exception as e:

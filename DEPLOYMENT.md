@@ -2,7 +2,7 @@
 
 ## ✅ Pre-Deployment Checklist (COMPLETED)
 - [x] 30 tickets across 3 tasks (10 each)
-- [x] Deterministic graders (0.0-1.0 range)
+- [x] Deterministic graders (strict (0,1) range)
 - [x] OpenEnv YAML manifest
 - [x] Structured [START]/[STEP]/[END] logs
 - [x] OpenAI Client usage
@@ -49,7 +49,10 @@ git remote add space https://huggingface.co/spaces/YOUR_USERNAME/customer-suppor
 git add .
 git commit -m "Initial deployment for Meta x SST Hackathon"
 git push space main
+git rev-parse HEAD
 ```
+
+Copy the printed commit SHA and confirm the same SHA is what you submitted.
 
 #### Option B: Upload via Web UI
 1. Open your Space on HF
@@ -60,6 +63,7 @@ git push space main
 - HF will automatically build the Docker image
 - Check "Build logs" tab for progress
 - Should see: `Application startup complete`
+- Confirm build is from your latest pushed commit
 
 ### Step 5: Verify Deployment (1 min)
 Test the Space URL:

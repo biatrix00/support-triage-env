@@ -1,14 +1,14 @@
 """
 Graders for all 3 tasks.
 
-Every grader returns a float between 0.0 and 1.0.
+Every grader returns a float strictly between 0.0 and 1.0.
 Scoring is deterministic — same input always gives same score.
 
 Score breakdown:
   Priority score : 0.0 – 0.40  (how correct is priority)
   Team score     : 0.0 – 0.40  (did agent pick the right team?)
   Response score : 0.0 – 0.20  (does response contain required info?)
-  Total          : 0.0 – 1.0
+  Total          : (0.0, 1.0)
 """
 
 from typing import Dict, Any
@@ -98,7 +98,7 @@ def grade(action_dict: Dict[str, Any], ground_truth: Dict[str, Any]) -> Dict[str
 
     Returns:
         {
-          "total": float,          # 0.0 – 1.0
+          "total": float,          # strict: 0.0 < total < 1.0
           "priority_score": float,
           "team_score": float,
           "response_score": float,
