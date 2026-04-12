@@ -31,7 +31,6 @@ if not HF_TOKEN:
     )
 
 TASKS        = ["task_easy", "task_medium", "task_hard"]
-EPISODES_PER_TASK = 3   # Run 3 episodes per task and average the score
 
 # ── LLM Client ─────────────────────────────────────────────────────────────────
 
@@ -178,92 +177,77 @@ def get_agent_action(observation: dict) -> dict:
 # ── Main inference loop ─────────────────────────────────────────────────────────
 
 def run_task(task_id: str) -> dict:
-    """Run one task for EPISODES_PER_TASK episodes and return aggregated results."""
+    """Run a single episode per task and emit strict parser-compatible logs."""
+    print(f"[START] task={task_id} env=customer-support-triage model={MODEL_NAME}", flush=True)
 
-    episode_scores = []
+    rewards = []
+    step_count = 0
+    success = False
+    score = 0.01
 
-    for episode_num in range(1, EPISODES_PER_TASK + 1):
-        print(f"[START] task={task_id} env=customer-support-triage model={MODEL_NAME} episode={episode_num}", flush=True)
-        try:
-            # 1. Reset environment
-            obs = post_env("/reset", {"task_id": task_id})
+    try:
+        obs = post_env("/reset", {"task_id": task_id})
+        obs_dict = {
+            "ticket_id": obs["ticket_id"],
+            "subject": obs["subject"],
+            "body": obs["body"],
+            "customer_tier": obs["customer_tier"],
+            "previous_tickets": obs["previous_tickets"],
+            "task_id": obs["task_id"],
+        }
+        action_dict = get_agent_action(obs_dict)
 
-            # 2. Get agent decision
-            obs_dict = {
-                "ticket_id": obs["ticket_id"],
-                "subject": obs["subject"],
-                "body": obs["body"],
-                "customer_tier": obs["customer_tier"],
-                "previous_tickets": obs["previous_tickets"],
-                "task_id": obs["task_id"],
-            }
-            action_dict = get_agent_action(obs_dict)
+        step_result = post_env(
+            "/step",
+            {
+                "priority": action_dict["priority"],
+                "team": action_dict["team"],
+                "response_draft": action_dict["response_draft"],
+            },
+        )
+        reward = float(step_result.get("reward", 0.0))
+        reward = min(0.99, max(0.01, reward))
+        done = bool(step_result.get("done", True))
+        step_count = 1
+        rewards.append(reward)
 
-            # 3. Submit action
-            step_result = post_env(
-                "/step",
-                {
-                    "priority": action_dict["priority"],
-                    "team": action_dict["team"],
-                    "response_draft": action_dict["response_draft"],
-                },
-            )
-            reward = float(step_result.get("reward", 0.0))
-            reward = min(0.99, max(0.01, reward))
-            done = bool(step_result.get("done", True))
+        action_str = (
+            f"priority={action_dict['priority']} "
+            f"team={action_dict['team']} "
+            f"response={action_dict['response_draft'][:50]}..."
+        )
+        print(
+            f"[STEP] step=1 action='{action_str}' reward={reward:.2f} done={'true' if done else 'false'} error=null",
+            flush=True
+        )
 
-            action_str = (
-                f"priority={action_dict['priority']} "
-                f"team={action_dict['team']} "
-                f"response={action_dict['response_draft'][:50]}..."
-            )
-            print(
-                f"[STEP] step=1 action='{action_str}' reward={reward:.3f} done={'true' if done else 'false'} error=null",
-                flush=True
-            )
-            episode_scores.append(reward)
-        except Exception as e:
-            error_msg = str(e).replace('\n', ' ')[:100]
-            fallback_reward = 0.01
-            print(
-                f"[STEP] step=1 action='error' reward={fallback_reward:.3f} done=true error='{error_msg}'",
-                flush=True
-            )
-            episode_scores.append(fallback_reward)
+        score = reward
+        success = score >= 0.5
+    except Exception as e:
+        error_msg = str(e).replace('\n', ' ')[:100]
+        fallback_reward = 0.01
+        step_count = 1
+        rewards.append(fallback_reward)
+        print(
+            f"[STEP] step=1 action='error' reward={fallback_reward:.2f} done=true error='{error_msg}'",
+            flush=True
+        )
+        score = fallback_reward
+        success = False
+    finally:
+        score = min(0.99, max(0.01, score))
+        rewards_str = ",".join(f"{s:.2f}" for s in rewards)
+        print(
+            f"[END] success={'true' if success else 'false'} steps={step_count} score={score:.2f} rewards={rewards_str}",
+            flush=True
+        )
 
-    avg_score = round(sum(episode_scores) / len(episode_scores), 3)
-    # Competition validator requires each task score to be strictly between 0 and 1.
-    avg_score = min(0.99, max(0.01, avg_score))
-    rewards_str = ",".join(f"{s:.3f}" for s in episode_scores)
-
-    # [END] format: success=<true|false> steps=<n> score=<score> rewards=<r1,r2,...>
-    success = avg_score >= 0.5  # Consider success if average score >= 0.5
-    print(
-        f"[END] success={'true' if success else 'false'} steps={EPISODES_PER_TASK} score={avg_score:.3f} rewards={rewards_str}",
-        flush=True
-    )
-
-    return {"task_id": task_id, "avg_score": avg_score, "episode_scores": episode_scores}
+    return {"task_id": task_id, "avg_score": score, "episode_scores": rewards}
 
 
 def main():
-    # Single [START] for overall inference run
-    print(f"[START] task=all_tasks env=customer-support-triage model={MODEL_NAME}", flush=True)
-
-    all_results = []
     for task_id in TASKS:
-        result = run_task(task_id)
-        all_results.append(result)
-
-    overall_avg = round(
-        sum(r["avg_score"] for r in all_results) / len(all_results), 3
-    )
-
-    # Overall summary
-    print(f"\n=== OVERALL RESULTS ===", flush=True)
-    for r in all_results:
-        print(f"  {r['task_id']}: {r['avg_score']:.3f}", flush=True)
-    print(f"  Overall Average: {overall_avg:.3f}", flush=True)
+        run_task(task_id)
 
 
 if __name__ == "__main__":
