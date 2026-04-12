@@ -15,8 +15,6 @@ import os
 import json
 import urllib.error
 import urllib.request
-from client import TriageEnvClient
-from models import TriageAction
 
 # ── Configuration ──────────────────────────────────────────────────────────────
 # Defaults are set as per hackathon requirements
@@ -73,6 +71,30 @@ def call_chat_completion(messages: list[dict], max_tokens: int = 300, temperatur
         return response_data["choices"][0]["message"]["content"]
     except (json.JSONDecodeError, KeyError, IndexError, TypeError) as exc:
         raise RuntimeError(f"Invalid LLM API response format: {raw_body[:300]}") from exc
+
+
+def post_env(path: str, payload: dict) -> dict:
+    """Call environment HTTP endpoints directly (no openenv client dependency)."""
+    endpoint = f"{ENV_URL.rstrip('/')}{path}"
+    request = urllib.request.Request(
+        endpoint,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            raw_body = response.read().decode("utf-8")
+    except urllib.error.HTTPError as exc:
+        error_body = exc.read().decode("utf-8", errors="replace")
+        raise RuntimeError(f"ENV API {path} HTTP {exc.code}: {error_body[:300]}") from exc
+    except urllib.error.URLError as exc:
+        raise RuntimeError(f"ENV API {path} request failed: {exc.reason}") from exc
+
+    try:
+        return json.loads(raw_body)
+    except json.JSONDecodeError as exc:
+        raise RuntimeError(f"Invalid ENV API response from {path}: {raw_body[:300]}") from exc
 
 
 # ── Agent prompt builder ────────────────────────────────────────────────────────
@@ -160,64 +182,52 @@ def run_task(task_id: str) -> dict:
 
     episode_scores = []
 
-    # Create environment client with sync wrapper (WebSocket-based, maintains session)
-    # The .sync() method wraps the async client for synchronous usage
-    with TriageEnvClient(base_url=ENV_URL).sync() as env_client:
-        for episode_num in range(1, EPISODES_PER_TASK + 1):
+    for episode_num in range(1, EPISODES_PER_TASK + 1):
+        print(f"[START] task={task_id} env=customer-support-triage model={MODEL_NAME} episode={episode_num}", flush=True)
+        try:
+            # 1. Reset environment
+            obs = post_env("/reset", {"task_id": task_id})
 
-            # 1. Reset environment using client
-            result = env_client.reset(task_id=task_id)
-            obs = result.observation if hasattr(result, 'observation') else result
+            # 2. Get agent decision
+            obs_dict = {
+                "ticket_id": obs["ticket_id"],
+                "subject": obs["subject"],
+                "body": obs["body"],
+                "customer_tier": obs["customer_tier"],
+                "previous_tickets": obs["previous_tickets"],
+                "task_id": obs["task_id"],
+            }
+            action_dict = get_agent_action(obs_dict)
 
-            # [START] format: task=<task_id> env=customer-support-triage model=<model_name>
-            print(f"[START] task={task_id} env=customer-support-triage model={MODEL_NAME} episode={episode_num}", flush=True)
+            # 3. Submit action
+            step_result = post_env(
+                "/step",
+                {
+                    "priority": action_dict["priority"],
+                    "team": action_dict["team"],
+                    "response_draft": action_dict["response_draft"],
+                },
+            )
+            reward = float(step_result.get("reward", 0.0))
+            done = bool(step_result.get("done", True))
 
-            try:
-                # 2. Get agent decision - convert observation to dict
-                obs_dict = {
-                    "ticket_id": obs.ticket_id,
-                    "subject": obs.subject,
-                    "body": obs.body,
-                    "customer_tier": obs.customer_tier,
-                    "previous_tickets": obs.previous_tickets,
-                    "task_id": obs.task_id,
-                }
-                action_dict = get_agent_action(obs_dict)
-
-                # 3. Create Action object and step
-                action = TriageAction(
-                    priority=action_dict["priority"],
-                    team=action_dict["team"],
-                    response_draft=action_dict["response_draft"]
-                )
-                
-                result = env_client.step(action)
-                reward = result.reward
-                feedback = result.observation.feedback
-                done = result.done
-
-                # Format action for logging (truncate response if too long)
-                action_str = (
-                    f"priority={action.priority} "
-                    f"team={action.team} "
-                    f"response={action.response_draft[:50]}..."
-                )
-
-                # [STEP] format: step=<n> action=<action> reward=<0.00> done=<true|false> error=<msg|null>
-                print(
-                    f"[STEP] step=1 action='{action_str}' reward={reward:.2f} done={'true' if done else 'false'} error=null",
-                    flush=True
-                )
-
-                episode_scores.append(reward)
-
-            except Exception as e:
-                error_msg = str(e).replace('\n', ' ')[:100]
-                print(
-                    f"[STEP] step=1 action='error' reward=0.00 done=true error='{error_msg}'",
-                    flush=True
-                )
-                episode_scores.append(0.0)
+            action_str = (
+                f"priority={action_dict['priority']} "
+                f"team={action_dict['team']} "
+                f"response={action_dict['response_draft'][:50]}..."
+            )
+            print(
+                f"[STEP] step=1 action='{action_str}' reward={reward:.2f} done={'true' if done else 'false'} error=null",
+                flush=True
+            )
+            episode_scores.append(reward)
+        except Exception as e:
+            error_msg = str(e).replace('\n', ' ')[:100]
+            print(
+                f"[STEP] step=1 action='error' reward=0.00 done=true error='{error_msg}'",
+                flush=True
+            )
+            episode_scores.append(0.0)
 
     avg_score = round(sum(episode_scores) / len(episode_scores), 3)
     rewards_str = ",".join(f"{s:.2f}" for s in episode_scores)
