@@ -209,6 +209,7 @@ def run_task(task_id: str) -> dict:
                 },
             )
             reward = float(step_result.get("reward", 0.0))
+            reward = min(0.999, max(0.001, reward))
             done = bool(step_result.get("done", True))
 
             action_str = (
@@ -217,22 +218,23 @@ def run_task(task_id: str) -> dict:
                 f"response={action_dict['response_draft'][:50]}..."
             )
             print(
-                f"[STEP] step=1 action='{action_str}' reward={reward:.2f} done={'true' if done else 'false'} error=null",
+                f"[STEP] step=1 action='{action_str}' reward={reward:.3f} done={'true' if done else 'false'} error=null",
                 flush=True
             )
             episode_scores.append(reward)
         except Exception as e:
             error_msg = str(e).replace('\n', ' ')[:100]
+            fallback_reward = 0.001
             print(
-                f"[STEP] step=1 action='error' reward=0.00 done=true error='{error_msg}'",
+                f"[STEP] step=1 action='error' reward={fallback_reward:.3f} done=true error='{error_msg}'",
                 flush=True
             )
-            episode_scores.append(0.0)
+            episode_scores.append(fallback_reward)
 
     avg_score = round(sum(episode_scores) / len(episode_scores), 3)
     # Competition validator requires each task score to be strictly between 0 and 1.
     avg_score = min(0.999, max(0.001, avg_score))
-    rewards_str = ",".join(f"{s:.2f}" for s in episode_scores)
+    rewards_str = ",".join(f"{s:.3f}" for s in episode_scores)
 
     # [END] format: success=<true|false> steps=<n> score=<score> rewards=<r1,r2,...>
     success = avg_score >= 0.5  # Consider success if average score >= 0.5
